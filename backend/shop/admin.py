@@ -72,8 +72,8 @@ class CollectionForm(forms.ModelForm):
     class Meta:model=Collection;fields='__all__';widgets={'details':RichTextarea({'rows':16})}
 @admin.register(Collection)
 class CollectionAdmin(admin.ModelAdmin):
-    form=CollectionForm;prepopulated_fields={'slug':('name',)};list_display=['name','parent','sort_order','active'];list_editable=['parent','sort_order','active'];list_filter=['parent'];inlines=[PageQuestionInline]
-    fieldsets=((None,{'fields':('name','slug','parent','sort_order','description','image','active')}),
+    form=CollectionForm;prepopulated_fields={'slug':('name',)};list_display=['name','short_name','parent','sort_order','active'];list_editable=['short_name','parent','sort_order','active'];list_filter=['parent'];inlines=[PageQuestionInline]
+    fieldsets=((None,{'fields':('name','short_name','slug','parent','sort_order','description','image','active')}),
                ('SEO',{'fields':('seo_title','seo_description','schema_json')}),
                ('Category page text (leave blank to use the defaults in Site settings; {name} = collection name)',{'fields':('hero_tagline',)}),
                ('Category details (bottom of page, with Read more)',{'fields':('details',)}))
