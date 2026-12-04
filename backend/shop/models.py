@@ -104,7 +104,8 @@ class SiteSettings(models.Model):
 
 class Collection(models.Model):
     schema_json=models.TextField('Custom schema (JSON-LD)',blank=True,validators=[validate_schema],help_text=SCHEMA_HELP)
-    name=models.CharField(max_length=100)
+    name=models.CharField(max_length=100,help_text='Page heading (H1), e.g. "Shop Designer Gowns for Women Online".')
+    short_name=models.CharField('Short name',max_length=60,blank=True,help_text='Shown in the filter sidebar, menus and breadcrumbs, e.g. "Gown". Leave blank to use the menu or footer link text for this category, else the name.')
     slug=models.SlugField(unique=True)
     description=models.TextField(blank=True)
     image=models.ImageField(upload_to='collections/',blank=True)
@@ -553,3 +554,18 @@ class ReadyToShip(Order):
 
 class ReturnOrder(Order):
     class Meta:proxy=True;verbose_name='Return';verbose_name_plural='Returns & refunds'
+
+
+def collection_labels():
+    """Short display name for each collection slug, taken from the text of menu and footer links that point to it
+    (e.g. "Salwar Kameez" for /collections/salwar-kameez). Used when a collection has no Short name."""
+    import re
+    found={}
+    for model in (FooterLink,MenuItem,MenuLink):
+        for label,url in model.objects.values_list('label','url'):
+            m=re.fullmatch(r'/collections/([\w-]+)/?',(url or '').strip())
+            label=re.sub(r'^(shop|view|see)\s+all\s+','',(label or '').strip(),flags=re.I)  # "Shop All Salwar Kameez" -> "Salwar Kameez"
+            if m and label:found.setdefault(m.group(1),label.title() if label.isupper() else label)
+    return found
+def collection_label(c,labels=None):
+    return c.short_name.strip() or (collection_labels() if labels is None else labels).get(c.slug) or c.name

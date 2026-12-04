@@ -13,7 +13,7 @@ export async function generateMetadata({params}: Props) {
   try {
     const p = await get<Product>(`products/${slug}/`);
     return {title: p.seo_title || p.name, description: p.seo_description || p.description.slice(0, 160), alternates: {canonical: `/products/${slug}`}, openGraph: {images: [photo(p)]}};
-  } catch { return {title: 'Product'}; }
+  } catch (e) { if (e instanceof Error && e.message === 'Not found') notFound(); return {title: 'Product'}; }  // real 404 status
 }
 
 export default async function Detail({params}: Props) {

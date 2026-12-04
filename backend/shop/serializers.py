@@ -12,9 +12,13 @@ def safe_schema(text):
 
 
 class CollectionSerializer(serializers.ModelSerializer):
-    schema=serializers.SerializerMethodField()
+    schema=serializers.SerializerMethodField();label=serializers.SerializerMethodField()
     def get_schema(self,o):return safe_schema(o.schema_json)
-    class Meta:model=Collection;fields=['id','name','slug','description','image','seo_title','seo_description','schema']
+    def get_label(self,o):
+        from .models import collection_labels,collection_label
+        if 'labels' not in self.context:self.context['labels']=collection_labels()  # one lookup for a whole list
+        return collection_label(o,self.context['labels'])
+    class Meta:model=Collection;fields=['id','name','label','slug','description','image','seo_title','seo_description','schema']
 class ProductSerializer(serializers.ModelSerializer):
     schema=serializers.SerializerMethodField()
     def get_schema(self,o):return safe_schema(o.schema_json)

@@ -1,7 +1,7 @@
 import Image from 'next/image';
 import Link from 'next/link';
 import {JsonLd} from '@/components/json-ld';
-import {notFound} from 'next/navigation';
+import {notFound, redirect} from 'next/navigation';
 import {ArrowRight, ArrowUpRight, CalendarDays, UserRound, Ruler, HelpCircle, Shirt} from 'lucide-react';
 import {get} from '@/lib/server';
 import {Collection, ProductPage, Facets, Site, CategoryContent} from '@/lib/types';
@@ -12,12 +12,21 @@ import {toParams, occasionImage, type Query} from '@/lib/query';
 
 type Props = {params: Promise<{slug: string}>; searchParams: Promise<Query>};
 
-export async function generateMetadata({params}: Props) {
+/** A category that is missing, or has no products yet, sends shoppers somewhere useful (the matching occasion,
+ *  the parent category, a search for its words or All products). Nothing relevant → the 404 page. */
+async function goElsewhere(slug: string, missing: boolean): Promise<void> {
+  const r = await get<{to: string | null}>(`collections/${slug}/redirect/`).catch(() => ({to: null}));
+  if (r.to) redirect(r.to);
+  if (missing) notFound();
+}
+
+export async function generateMetadata({params, searchParams}: Props) {
   const {slug} = await params;
-  try {
-    const c = await get<Collection>(`collections/${slug}/`);
-    return {title: c.seo_title || `${c.name} for Women`, description: c.seo_description || c.description, alternates: {canonical: `/collections/${slug}`}};
-  } catch { return {title: 'Collection'}; }
+  let c: Collection;
+  try { c = await get<Collection>(`collections/${slug}/`); }
+  catch (e) { if (e instanceof Error && e.message === 'Not found') await goElsewhere(slug, true); return {title: 'Collection'}; }
+  if (!Object.keys(await searchParams).length) await goElsewhere(slug, false);  // search engines get the redirect / 404 status too
+  return {title: c.seo_title || `${c.name} for Women`, description: c.seo_description || c.description, alternates: {canonical: `/collections/${slug}`}};
 }
 
 const STORY_FALLBACK = ['/images/maroon.webp', '/images/green.webp', '/images/gharara.webp', '/images/rani.webp', '/images/wine.webp'];
@@ -44,14 +53,15 @@ export default async function CollectionPage({params, searchParams}: Props) {
   const {slug} = await params, q = await searchParams;
   let c: Collection;
   try { c = await get<Collection>(`collections/${slug}/`); }
-  catch (e) { if (e instanceof Error && e.message === 'Not found') notFound(); throw e; }
+  catch (e) { if (e instanceof Error && e.message === 'Not found') await goElsewhere(slug, true); throw e; }
   const apiQuery = toParams(q); apiQuery.set('collection', slug);
   const [data, facets, site] = await Promise.all([
     get<ProductPage>(`products/?${apiQuery}`),
     get<Facets>(`facets/?collection=${encodeURIComponent(slug)}`).catch(() => EMPTY_FACETS),
     get<Site>('site/').catch(() => null),
   ]);
-  const base = `/collections/${slug}`;
+  if (!data.count && !Object.keys(q).length) await goElsewhere(slug, false);
+  const base = `/collections/${slug}`, label = c.label || c.name;
   // Sidebar 'Collection' list: collections that have products in this category (with counts),
   // otherwise this category's menu styles.
   const related = (facets.collections || []).filter(c => c.slug !== slug).map(c => ({label: c.name, href: `/collections/${c.slug}`, count: c.count}));
@@ -61,8 +71,8 @@ export default async function CollectionPage({params, searchParams}: Props) {
   const occasionCards = (withProducts.length ? withProducts : (site?.occasions || facets.occasions)).slice(0, 6);
   const others = (site?.collections || []).filter(s => s.slug !== slug);
   const bandCards = [
-    ...occasionCards.map((o, i) => ({title: `${o.name} ${c.name}`, href: `${base}?occasion=${o.slug}#collection`, image: occasionImage(o, i)})),
-    ...others.map((s, i) => ({title: s.name, href: `/collections/${s.slug}`, image: s.image || STORY_FALLBACK[i % STORY_FALLBACK.length]})),
+    ...occasionCards.map((o, i) => ({title: `${o.name} ${label}`, href: `${base}?occasion=${o.slug}#collection`, image: occasionImage(o, i)})),
+    ...others.map((s, i) => ({title: s.label || s.name, href: `/collections/${s.slug}`, image: s.image || STORY_FALLBACK[i % STORY_FALLBACK.length]})),
   ].slice(0, 10);
   const t = c.content || fallbackContent(c.name), qa = t.faqs, f = t.fitting;
   const faqLd = {'@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: qa.map(x => ({'@type': 'Question', name: x.question, acceptedAnswer: {'@type': 'Answer', text: x.answer}}))};
@@ -74,7 +84,7 @@ export default async function CollectionPage({params, searchParams}: Props) {
     {bandCards.length > 0 && <section className="az-band" aria-label={`Shop ${c.name}`}><BandCarousel cards={bandCards}/></section>}
 
     <div className="cp-wrap az-head">
-      <nav className="cp-crumbs" aria-label="Breadcrumb"><Link href="/">Home</Link><span aria-hidden> / </span><Link href="/products">Collections</Link><span aria-hidden> / </span><span aria-current="page">{c.name}</span></nav>
+      <nav className="cp-crumbs" aria-label="Breadcrumb"><Link href="/">Home</Link><span aria-hidden> / </span><Link href="/products">Collections</Link><span aria-hidden> / </span><span aria-current="page">{label}</span></nav>
       <h1>{c.name} <small>({data.count} {data.count === 1 ? 'item' : 'items'})</small></h1>
       {t.tagline && <p className="az-tagline">{t.tagline}</p>}
     </div>
