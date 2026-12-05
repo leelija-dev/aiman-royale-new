@@ -1,10 +1,11 @@
 'use client';
 import Image from 'next/image';
 import Link from 'next/link';
-import {useEffect, useState} from 'react';
+import {useEffect, useRef, useState} from 'react';
 import {useRouter} from 'next/navigation';
 import {ArrowRight, Minus, Plus, Lock, ChevronDown, ShoppingBag, Check} from 'lucide-react';
 import {api, bagChanged, err} from '@/lib/client';
+import {bagData, newEventId, track} from '@/lib/meta';
 import {Bag, Product, User, money, photo} from '@/lib/types';
 import {SavingZone} from '@/components/saving-zone';
 
@@ -23,6 +24,8 @@ export function BagPage({suggestions, swatches}: {suggestions: Product[]; swatch
   const [bag, setBag] = useState<Bag | null>(null), [user, setUser] = useState<User | null>(null), [error, setError] = useState(''), [busy, setBusy] = useState(false), [info, setInfo] = useState('');
   const [code, setCode] = useState(''), [quote, setQuote] = useState<Quote | null>(null), [promoMsg, setPromoMsg] = useState<{ok: boolean; text: string} | null>(null);
   const [noteOn, setNoteOn] = useState(false), [note, setNote] = useState('');
+  // Meta: ViewCart once per visit when the bag has items (browser pixel + CAPI).
+  const cartTracked = useRef(false);
 
   useEffect(() => {
     Promise.all([api<Bag>('cart/'), api<{user: User | null}>('auth/me/').catch(() => ({user: null}))]).then(([b, u]) => { setBag(b); setUser(u.user); }).catch(e => setError(err(e)));
@@ -30,6 +33,9 @@ export function BagPage({suggestions, swatches}: {suggestions: Product[]; swatch
     if (c) setCode(c);
     if (n) { setNote(n); setNoteOn(true); }
   }, []);
+  useEffect(() => {
+    if (bag && bag.items.length && !cartTracked.current) { cartTracked.current = true; track('ViewCart', bagData(bag.items, bag.subtotal), {custom: true}); }
+  }, [bag]);
   // Re-check a saved promo code whenever the bag changes.
   useEffect(() => { if (bag?.items.length && code && read(COUPON_KEY) === code) applyPromo(code, true); }, [bag]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -40,7 +46,8 @@ export function BagPage({suggestions, swatches}: {suggestions: Product[]; swatch
   }
   async function moveToWishlist(id: number, product: number) {
     if (!user) { router.push(`/login?next=${encodeURIComponent('/cart')}`); return; }
-    try { await api('wishlist/', 'POST', {product}); await change(id); setInfo('Moved to your wishlist.'); } catch (e) { setError(err(e)); }
+    const eid = newEventId();
+    try { await api('wishlist/', 'POST', {product, event_id: eid, event_source_url: window.location.href}); track('AddToWishlist', {content_ids: [String(product)], content_type: 'product', num_items: 1}, {eventId: eid, server: false}); await change(id); setInfo('Moved to your wishlist.'); } catch (e) { setError(err(e)); }
   }
   async function applyPromo(c = code, quiet = false) {
     const value = c.trim().toUpperCase(); if (!value) return;

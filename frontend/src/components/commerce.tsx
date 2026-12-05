@@ -1,7 +1,10 @@
 'use client';
-import Link from 'next/link';import Image from 'next/image';import {useEffect,useState} from 'react';import {useRouter} from 'next/navigation';import {ArrowRight,ShoppingBag,Trash2,ShieldCheck,LockKeyhole,CheckCircle2} from 'lucide-react';import {api,err,bagChanged} from '@/lib/client';import {Bag,Site,Order,Product,User,money,photo} from '@/lib/types';
+import Link from 'next/link';import Image from 'next/image';import {useEffect,useRef,useState} from 'react';import {useRouter} from 'next/navigation';import {ArrowRight,ShoppingBag,Trash2,ShieldCheck,LockKeyhole,CheckCircle2} from 'lucide-react';import {api,err,bagChanged} from '@/lib/client';import {orderPaid,trackPurchase} from '@/lib/meta';import {Bag,Site,Order,Product,User,money,photo} from '@/lib/types';
 export function PaymentReturn(){const [order,setOrder]=useState<Order|null>(null),[error,setError]=useState(''),[busy,setBusy]=useState(true);
  const router=useRouter();
+ // Meta: Purchase once per confirmed order (same event_id the server CAPI uses → deduplicated).
+ const purchaseTracked=useRef('');
+ useEffect(()=>{if(order&&orderPaid(order)&&purchaseTracked.current!==order.id){purchaseTracked.current=order.id;trackPurchase(order);}},[order]);
  // Not paid: cancel this attempt (items go back to the bag) and return to checkout to pay another way.
  async function retry(){if(!order)return;setBusy(true);setError('');try{const c=await api<{order:Order}>('payments/cancel/','POST',{order:order.id});setOrder(c.order);bagChanged();if(c.order.status==='cancelled')router.push('/checkout');else if(c.order.status==='pending')setError('We could not confirm the payment status right now. Please try again in a minute.');}catch(e){setError(err(e));}finally{setBusy(false);}}
  async function verify(){setBusy(true);setError('');try{const id=new URLSearchParams(window.location.search).get('order');if(!id)throw Error('Missing order reference.');setOrder(await api<Order>('payments/verify/','POST',{order:id}));}catch(e){setError(err(e));}finally{setBusy(false);}}

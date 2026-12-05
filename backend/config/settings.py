@@ -132,6 +132,12 @@ WHATSAPP_GRAPH_VERSION=os.getenv('WHATSAPP_GRAPH_VERSION','')
 # Calendly personal access token (Calendly → Integrations → API & Webhooks). Optional: with it, the
 # booked date/time and attendee are fetched and shown under My Account → Appointments.
 CALENDLY_TOKEN=os.getenv('CALENDLY_TOKEN','').strip().strip('"')
+# Meta Pixel + Conversions API. The pixel ID is public (returned by /api/site/ so the
+# storefront can load fbevents.js); the CAPI token stays server-side only.
+META_PIXEL_ID=os.getenv('META_PIXEL_ID','').strip().strip('"')
+META_CAPI_TOKEN=(os.getenv('META_CAPI_TOKEN') or os.getenv('META_CAPI_ACCESS_TOKEN','')).strip().strip('"')
+META_GRAPH_VERSION=os.getenv('META_GRAPH_VERSION','v21.0').strip() or 'v21.0'
+META_CAPI_TEST_CODE=os.getenv('META_CAPI_TEST_CODE','').strip()  # Events Manager → Test events code
 # Continue with Google (OAuth). Keys live only in backend/.env. The redirect URI must be added in
 # Google Cloud Console → Credentials → your OAuth client → Authorised redirect URIs.
 GOOGLE_CLIENT_ID=os.getenv('GOOGLE_CLIENT_ID','').strip().strip('"')

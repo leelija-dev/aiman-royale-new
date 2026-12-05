@@ -27,6 +27,7 @@ from rest_framework.views import exception_handler as drf_exception_handler
 from .models import *
 from .serializers import *
 from .services import *
+from . import meta as metafb
 
 class AuthThrottle(SimpleRateThrottle):
     scope='auth'
@@ -53,7 +54,7 @@ def merge_cart(request,old_key):
 @api_view(['GET'])
 def site(request):
     s=SiteSettings.current()
-    return Response({'name':s.name,'schema':safe_schema(s.schema_json),'announcement':s.announcement,'hero_title':s.hero_title,'hero_description':s.hero_description,'hero_image':s.hero_image.url if s.hero_image else '/images/hero.webp','phone':s.phone,'email':s.email,'address':s.address,'cod_enabled':s.cod_enabled,'payment_ready':bool(settings.CASHFREE_APP_ID and settings.CASHFREE_SECRET_KEY),'google_ready':bool(settings.GOOGLE_CLIENT_ID and settings.GOOGLE_CLIENT_SECRET),'whatsapp_ready':bool(settings.WHATSAPP_TOKEN and settings.WHATSAPP_PHONE_ID and settings.WHATSAPP_OTP_TEMPLATE and settings.WHATSAPP_GRAPH_VERSION),'collections':CollectionSerializer(Collection.objects.filter(active=True),many=True).data,'menu':menu_data(),'delivery_message':s.delivery_message,'calendly':{'url':s.calendly_url,'primary':s.calendly_primary_color,'text':s.calendly_text_color,'background':s.calendly_background_color} if s.calendly_url else None,'social':{k:getattr(s,k+'_url') for k in ['instagram','facebook','youtube','pinterest'] if getattr(s,k+'_url')},'footer_tagline':s.footer_tagline,'footer':footer_data(s),'shop_page':shop_page(s),'occasions':[occasion_data(o) for o in Occasion.objects.filter(active=True)]})
+    return Response({'name':s.name,'schema':safe_schema(s.schema_json),'announcement':s.announcement,'hero_title':s.hero_title,'hero_description':s.hero_description,'hero_image':s.hero_image.url if s.hero_image else '/images/hero.webp','phone':s.phone,'email':s.email,'address':s.address,'meta_pixel':settings.META_PIXEL_ID,'cod_enabled':s.cod_enabled,'payment_ready':bool(settings.CASHFREE_APP_ID and settings.CASHFREE_SECRET_KEY),'google_ready':bool(settings.GOOGLE_CLIENT_ID and settings.GOOGLE_CLIENT_SECRET),'whatsapp_ready':bool(settings.WHATSAPP_TOKEN and settings.WHATSAPP_PHONE_ID and settings.WHATSAPP_OTP_TEMPLATE and settings.WHATSAPP_GRAPH_VERSION),'collections':CollectionSerializer(Collection.objects.filter(active=True),many=True).data,'menu':menu_data(),'delivery_message':s.delivery_message,'calendly':{'url':s.calendly_url,'primary':s.calendly_primary_color,'text':s.calendly_text_color,'background':s.calendly_background_color} if s.calendly_url else None,'social':{k:getattr(s,k+'_url') for k in ['instagram','facebook','youtube','pinterest'] if getattr(s,k+'_url')},'footer_tagline':s.footer_tagline,'footer':footer_data(s),'shop_page':shop_page(s),'occasions':[occasion_data(o) for o in Occasion.objects.filter(active=True)]})
 PRICE_STEPS=[5000,8000,10000,15000,20000,30000]
 SIZE_ORDER=['XXS','XS','S','M','L','XL','XXL','2XL','3XL','4XL','5XL','FREE']
 def media_url(f):return f.url if f else ''
@@ -349,6 +350,8 @@ def register(request):
     try:u.set_password(password);u.save()
     except IntegrityError:raise ValidationError('Unable to create account with these details. Try signing in.')
     old=request.session.session_key;login(request,u);merge_cart(request,old)
+    metafb.send_event(request,'CompleteRegistration',event_id=str(request.data.get('event_id') or '')[:100] or None,user=u,
+                      event_source_url=str(request.data.get('event_source_url') or '')[:500] or None)
     return Response({'user':user_data(u)},status=201)
 @api_view(['POST'])
 @throttle_classes([AuthThrottle])
@@ -390,12 +393,15 @@ def otp_verify(request):
             valid=check_password(str(request.data.get('code','')),c.code_hash)
             c.used=valid or c.attempts>=5;c.save(update_fields=['attempts','used'])
     if not valid:raise ValidationError('Code is invalid or expired. Request a new code.')
+    created=False
     u=Customer.objects.filter(phone=c.phone).first()
     if not u:
         if c.purpose!='register':raise ValidationError('Please register this number first.')
-        u=Customer(username='wa_'+c.phone.lstrip('+'),phone=c.phone,first_name=c.name,marketing_opt_in=c.marketing_opt_in);u.set_unusable_password();u.save()
+        u=Customer(username='wa_'+c.phone.lstrip('+'),phone=c.phone,first_name=c.name,marketing_opt_in=c.marketing_opt_in);u.set_unusable_password();u.save();created=True
     if not u.is_active:raise ValidationError('This account is not active.')
     old=request.session.session_key;login(request,u,backend='django.contrib.auth.backends.ModelBackend');merge_cart(request,old)
+    if created:metafb.send_event(request,'CompleteRegistration',event_id=str(request.data.get('event_id') or '')[:100] or None,user=u,
+                                 event_source_url=str(request.data.get('event_source_url') or '')[:500] or None)
     return Response({'user':user_data(u)})
 @api_view(['GET','POST','PATCH','DELETE'])
 def cart(request):
@@ -411,6 +417,9 @@ def cart(request):
         existing=c.items.filter(variant=v).first();total=qty+(existing.quantity if existing else 0)
         if qty<1 or total>v.stock:raise ValidationError(f'Only {v.stock} left in this size.' if v.stock else 'This size is out of stock.')
         CartItem.objects.update_or_create(cart=c,variant=v,defaults={'quantity':total,'measurements':measurements})
+        metafb.send_event(request,'AddToCart',event_id=str(request.data.get('event_id') or '')[:100] or None,
+                          custom_data=metafb.variant_custom(v,qty),user=request.user if request.user.is_authenticated else None,
+                          event_source_url=str(request.data.get('event_source_url') or '')[:500] or None)
     elif request.method in ['PATCH','DELETE']:
         i=get_object_or_404(c.items,pk=request.data.get('id'))
         if request.method=='DELETE':i.delete()
@@ -418,7 +427,11 @@ def cart(request):
             try:q=int(request.data.get('quantity',1))
             except (ValueError,TypeError):raise ValidationError('Invalid quantity.')
             if not 1<=q<=i.variant.stock:raise ValidationError(f'Only {i.variant.stock} left in this size.')
+            grew=q>i.quantity
             i.quantity=q;i.save()
+            if grew:metafb.send_event(request,'AddToCart',event_id=str(request.data.get('event_id') or '')[:100] or None,
+                                      custom_data=metafb.variant_custom(i.variant,q),user=request.user if request.user.is_authenticated else None,
+                                      event_source_url=str(request.data.get('event_source_url') or '')[:500] or None)
     items=list(c.items.select_related('variant__product').prefetch_related('variant__product__images'))
     return Response({'items':[{'id':i.pk,'variant':VariantSerializer(i.variant).data,'product':ProductSerializer(i.variant.product).data,'quantity':i.quantity,'measurements':i.measurements} for i in items],'subtotal':str(sum((i.variant.product.price*i.quantity for i in items),Decimal(0)))})
 @api_view(['GET'])
@@ -432,7 +445,11 @@ def wishlist_ids(request):
 def wishlist(request):
     if request.method!='GET':
         p=get_object_or_404(Product,pk=request.data.get('product'),active=True)
-        if request.method=='POST':Wishlist.objects.get_or_create(user=request.user,product=p)
+        if request.method=='POST':
+            Wishlist.objects.get_or_create(user=request.user,product=p)
+            metafb.send_event(request,'AddToWishlist',event_id=str(request.data.get('event_id') or '')[:100] or None,
+                              custom_data=metafb.product_custom(p),user=request.user,
+                              event_source_url=str(request.data.get('event_source_url') or '')[:500] or None)
         else:Wishlist.objects.filter(user=request.user,product=p).delete()
     return Response(ProductSerializer(Product.objects.filter(wishlist__user=request.user).prefetch_related('images','variants','collections'),many=True).data)
 def chosen_items(request):
@@ -471,6 +488,11 @@ def checkout(request):
         except (TypeError,ValueError):raise ValidationError('Invalid custom request.')
         o,created=reserve_custom_order(request.user,req_id,address.validated_data,key,method)
     else:o,created=reserve_order(request.user,get_cart(request),address.validated_data,key,str(request.data.get('coupon','')),method,only=chosen_items(request))
+    if created:
+        eid=str(request.data.get('event_id') or '')[:100] or None
+        src=str(request.data.get('event_source_url') or '')[:500] or None
+        metafb.send_event(request,'AddPaymentInfo',event_id=eid,custom_data=metafb.order_custom(o),user=request.user,event_source_url=src)
+        if o.status=='cod':metafb.purchase(o,request)
     if created and (note or pay_with):
         o.note,o.pay_with=note,(pay_with if method=='cashfree' else '')
         o.save(update_fields=['note','pay_with'])
@@ -481,14 +503,14 @@ def checkout(request):
 def cancel_payment(request):
     """Payment window closed without paying: cancel this attempt and give the items back to the bag."""
     o=get_object_or_404(Order,user=request.user,pk=request.data.get('order'))
-    o,items=cancel_unpaid(o)
+    o,items=cancel_unpaid(o,request=request)
     return Response({'order':OrderSerializer(o).data,'items':items})
 @api_view(['POST'])
 @permission_classes([IsAuthenticated])
 def verify_payment(request):
     o=get_object_or_404(Order,user=request.user,pk=request.data.get('order'))
     # Browser callbacks provide only our order UUID, never trusted payment status.
-    return Response(OrderSerializer(verify_cashfree(o)).data)
+    return Response(OrderSerializer(verify_cashfree(o,request=request)).data)
 @api_view(['POST'])
 @authentication_classes([])
 @throttle_classes([])
@@ -630,6 +652,7 @@ def contact(request):
     validate_email(email)
     if not name or len(msg)<10:raise ValidationError('Please enter your name and a message of at least 10 characters.')
     ContactMessage.objects.create(name=name,email=email,phone=str(d.get('phone','')).strip()[:20],subject=str(d.get('subject','')).strip()[:150],message=msg[:3000])
+    metafb.send_event(request,'Contact',custom_data={'content_name':str(d.get('subject','')).strip()[:140] or 'Contact form','content_category':'support'})
     return Response({'message':'Thank you! Our team will get back to you shortly.'},status=201)
 
 @api_view(['GET'])
@@ -688,12 +711,14 @@ def google_callback(request):
     if not email or not info.get('email_verified'):return fail('google-unverified')
     u=Customer.objects.filter(email__iexact=email).first()
     if u and not u.is_active:return fail('google-failed')
-    if not u:
+    is_new=not u
+    if is_new:
         u=Customer(username=email,email=email,first_name=str(info.get('given_name') or info.get('name') or '')[:150],last_name=str(info.get('family_name') or '')[:150])
         u.set_unusable_password();u.save()
     pic=str(info.get('picture') or '')
     if pic.startswith('https://') and not u.avatar and u.avatar_url!=pic[:500]:u.avatar_url=pic[:500];u.save(update_fields=['avatar_url'])
     old=request.session.session_key;login(request,u,backend='django.contrib.auth.backends.ModelBackend');merge_cart(request,old)
+    if is_new:metafb.send_event(request,'CompleteRegistration',user=u)
     return HttpResponseRedirect(nxt)
 
 
@@ -787,6 +812,9 @@ def custom_requests(request):
         try:qty=max(1,min(10,int(d.get('quantity',1))))
         except (TypeError,ValueError):qty=1
         r=CustomRequest.objects.create(user=request.user,product=p,variant=v,colour=(v.colour if v else str(d.get('colour','')))[:60],measurements=clean,options=opts,quantity=qty,note=str(d.get('note','') or '')[:1000])
+        cd={'content_ids':[str(p.id)],'content_name':p.name,'content_type':'product','num_items':qty}
+        if r.price:cd['value']=float(r.price)*qty;cd['currency']='INR'
+        metafb.send_event(request,'Lead',custom_data=cd,user=request.user)
         return Response(custom_data(r),status=201)
     q=CustomRequest.objects.filter(user=request.user).select_related('product','variant').prefetch_related('product__images','product__variants','product__collections','product__occasions')
     return Response([custom_data(r) for r in q])
@@ -830,3 +858,43 @@ def avatar(request):
     u.save(update_fields=['avatar'])
     if old:u.avatar.storage.delete(old)
     return Response({'user':user_data(u)})
+
+
+# ---------- Meta Pixel / Conversions API relay ----------
+# Browser-side funnel events with no dedicated endpoint are mirrored here with the
+# same event_id the pixel used, so Meta deduplicates the pair. Purchase is NOT
+# accepted here: it is sent authoritatively by settle_payment / COD order creation.
+META_EVENTS={'PageView','ViewContent','Search','AddToCart','AddToWishlist','ViewCart','InitiateCheckout','AddPaymentInfo','AddBillingInfo','AddShippingInfo','CompleteRegistration','Contact','Lead'}
+@api_view(['POST'])
+def meta_event(request):
+    if not metafb.configured():return Response({'ok':True})
+    name=str(request.data.get('event',''))[:40]
+    if name not in META_EVENTS:raise ValidationError('Unknown event.')
+    eid=str(request.data.get('event_id','') or uuid.uuid4().hex)[:100]
+    d=request.data
+    custom={}
+    try:
+        if d.get('value') is not None:custom['value']=max(0.0,min(float(d['value']),1e8))
+    except (TypeError,ValueError):pass
+    cur=str(d.get('currency') or 'INR').upper()
+    if re.fullmatch(r'[A-Z]{3}',cur):custom['currency']=cur
+    ids=d.get('content_ids')
+    if isinstance(ids,list):custom['content_ids']=[str(x)[:64] for x in ids[:50]]
+    for k in ['content_name','content_category','content_type','search_string','status']:
+        v=d.get(k)
+        if isinstance(v,str) and v.strip():custom[k]=v.strip()[:500]
+    contents=d.get('contents')
+    if isinstance(contents,list):
+        cs=[]
+        for c in contents[:50]:
+            if not isinstance(c,dict):continue
+            try:cs.append({'id':str(c.get('id'))[:64],'quantity':max(1,min(int(c.get('quantity') or 1),100)),'item_price':max(0.0,float(c.get('item_price') or 0))})
+            except (TypeError,ValueError):continue
+        if cs:custom['contents']=cs
+    try:
+        if d.get('num_items') is not None:custom['num_items']=max(0,min(int(d['num_items']),10000))
+    except (TypeError,ValueError):pass
+    u=d.get('user');hints={k:str(u.get(k) or '')[:200] for k in ('email','phone','name','first_name','last_name')} if isinstance(u,dict) else None
+    url=str(d.get('event_source_url') or '')
+    metafb.send_event(request,name,event_id=eid,custom_data=custom or None,hints=hints,event_source_url=url if url.startswith('http') else None)
+    return Response({'ok':True})

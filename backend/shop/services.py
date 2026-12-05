@@ -8,6 +8,7 @@ from django.db.models import F
 from django.utils import timezone
 from rest_framework.exceptions import ValidationError, APIException
 from .models import *
+from . import meta as metafb
 
 class ProviderUnavailable(APIException):
     status_code=503
@@ -53,7 +54,7 @@ def cashfree_session(order):
     Order.objects.filter(pk=order.pk).update(payment_session_id=order.payment_session_id)
     return order.payment_session_id
 
-def verify_cashfree(order):
+def verify_cashfree(order,request=None):
     if order.payment_method!='cashfree' or not order.gateway_order_id:
         raise ValidationError('Cashfree payment session does not exist for this order.')
     details=gateway('GET','orders/'+order.gateway_order_id)
@@ -71,7 +72,7 @@ def verify_cashfree(order):
         try:paid=Decimal(str(payment.get('payment_amount')))
         except Exception:continue
         if payment.get('order_id')!=order.gateway_order_id or payment.get('payment_currency')!='INR' or paid!=order.total or not payment.get('cf_payment_id'):continue
-        return settle_payment({'id':str(payment['cf_payment_id']),'order_id':order.gateway_order_id,'currency':'INR','amount':int(paid*100),'status':'captured'})
+        return settle_payment({'id':str(payment['cf_payment_id']),'order_id':order.gateway_order_id,'currency':'INR','amount':int(paid*100),'status':'captured'},request=request)
     raise ValidationError('No matching successful Cashfree payment was found. Please contact the studio if charged.')
 
 def money(value):return Decimal(value).quantize(Decimal('.01'))
@@ -125,7 +126,7 @@ def release_order(order_id,status='expired'):
         for item in order.items.all():Variant.objects.filter(pk=item.variant_id).update(stock=F('stock')+item.quantity)
     order.status=status;order.save(update_fields=['status'])
 
-def cancel_unpaid(order):
+def cancel_unpaid(order,request=None):
     """The customer closed the payment window without paying.
     Confirm with Cashfree that nothing was paid, close that Cashfree order, release the stock
     and put the items back in the bag — so the next try can use any payment method.
@@ -134,7 +135,7 @@ def cancel_unpaid(order):
     if order.gateway_order_id:
         details=gateway('GET','orders/'+order.gateway_order_id)  # raises ProviderUnavailable if unreachable
         if details.get('order_status')=='PAID':
-            try:return verify_cashfree(order),[]
+            try:return verify_cashfree(order,request=request),[]
             except ValidationError:order.refresh_from_db();return order,[]
         try:gateway('PATCH','orders/'+order.gateway_order_id,{'order_status':'TERMINATED'})
         except ProviderUnavailable:pass  # a late payment on a released order is marked refund_required
@@ -159,7 +160,7 @@ def restore_order_to_bag(order,status='cancelled'):
     return order,ids
 
 @transaction.atomic
-def settle_payment(payment):
+def settle_payment(payment,request=None):
     order=Order.objects.select_for_update().filter(gateway_order_id=payment.get('order_id')).first()
     if not order:raise ValidationError('Payment order not recognised.')
     if payment.get('currency')!='INR' or payment.get('amount')!=int(order.total*100) or payment.get('status')!='captured':raise ValidationError('Payment is not captured or its amount does not match.')
@@ -168,7 +169,9 @@ def settle_payment(payment):
     # Expiry job and webhook acquire same row lock. Never fulfil released inventory.
     order.status='paid' if order.status=='pending' else 'refund_required'
     order.save(update_fields=['status','gateway_payment_id'])
-    if order.status=='paid':schedule_shipment(order)
+    if order.status=='paid':
+        schedule_shipment(order)
+        metafb.purchase(order,request)
     return order
 
 def send_otp(phone,code):

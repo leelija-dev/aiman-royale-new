@@ -48,8 +48,9 @@ class OrderItemSerializer(serializers.ModelSerializer):
     size=serializers.CharField(source='variant.size')
     colour=serializers.CharField(source='variant.colour')
     slug=serializers.CharField(source='variant.product.slug')
+    product=serializers.IntegerField(source='variant.product_id')
     image=serializers.SerializerMethodField()
-    class Meta:model=OrderItem;fields=['name','unit_price','quantity','size','colour','measurements','slug','image']
+    class Meta:model=OrderItem;fields=['name','unit_price','quantity','size','colour','measurements','slug','product','image']
     def get_image(self,obj):
         im=obj.variant.product.images.first()
         return im.image.url if im and im.image else ''

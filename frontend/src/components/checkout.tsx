@@ -5,6 +5,7 @@ import {useEffect, useLayoutEffect, useRef, useState} from 'react';
 import {useRouter} from 'next/navigation';
 import {ArrowLeft, ArrowRight, ChevronRight, Landmark, Banknote, CreditCard, Headphones, Phone, Mail, TicketPercent, CheckCircle2, Lock} from 'lucide-react';
 import {api, bagChanged, err} from '@/lib/client';
+import {bagData, newEventId, orderData, orderPaid, track, trackPurchase} from '@/lib/meta';
 import type {PinInfo} from '@/lib/types';
 import {Bag, Order, Site, User, money, photo} from '@/lib/types';
 import {Steps, COUPON_KEY, NOTE_KEY} from '@/components/bag';
@@ -65,6 +66,14 @@ export function CheckoutPage({site}: {site: Site}) {
   const [busy, setBusy] = useState(false), [error, setError] = useState(''), [order, setOrder] = useState<Order | null>(null), [key, setKey] = useState('');
   // Order placed: show the confirmation from the top of the page (it is much shorter than the checkout form).
   const doneRef = useRef<HTMLElement>(null), placed = !!order && ['paid', 'cod', 'processing', 'shipped', 'delivered'].includes(order.status);
+  // Meta: InitiateCheckout once when the priced bag is ready; Purchase once per confirmed order.
+  const icTracked = useRef(false), purchaseTracked = useRef('');
+  useEffect(() => {
+    if (quote && !icTracked.current) { icTracked.current = true; track('InitiateCheckout', {...bagData(bag?.items || []), value: Number(quote.total)}); }
+  }, [quote, bag]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (order && orderPaid(order) && purchaseTracked.current !== order.id) { purchaseTracked.current = order.id; trackPurchase(order); }
+  }, [order]);
   // Jump instantly, before the browser paints the short page: a smooth scroll (the site sets scroll-behavior:smooth)
   // gets cut short when the long form disappears and the browser then clamps to the bottom, showing the footer.
   useLayoutEffect(() => {
@@ -142,8 +151,12 @@ export function CheckoutPage({site}: {site: Site}) {
     try {
       const online = method !== 'cod';
       if (online) await loadCashfree();
+      const payEid = newEventId();
       const d = await api<{order: Order; payment_session_id: string; mode: 'sandbox' | 'production'}>('checkout/', 'POST', {
-        address: {...address, country: 'IN'}, key, coupon: read(COUPON_KEY), method: online ? 'cashfree' : 'cod', pay_with: online ? method : '', note, consent: true, ...(customId ? {custom: customId} : itemIds.length ? {items: itemIds} : {})});
+        address: {...address, country: 'IN'}, key, coupon: read(COUPON_KEY), method: online ? 'cashfree' : 'cod', pay_with: online ? method : '', note, consent: true,
+        event_id: payEid, event_source_url: window.location.href, ...(customId ? {custom: customId} : itemIds.length ? {items: itemIds} : {})});
+      // Server sends the CAPI AddPaymentInfo with this id; the pixel copy deduplicates against it.
+      track('AddPaymentInfo', orderData(d.order), {eventId: payEid, server: false});
       setOrder(d.order); bagChanged();
       if (d.order.status !== 'pending') { write(COUPON_KEY, ''); write(NOTE_KEY, ''); return; }
       if (!window.Cashfree || !d.payment_session_id) throw Error('The payment window could not open. Your order is saved in your account — please try again from there or contact us.');

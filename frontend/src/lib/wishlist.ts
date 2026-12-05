@@ -1,6 +1,7 @@
 'use client';
 import {useEffect, useState} from 'react';
 import {api} from '@/lib/client';
+import {newEventId, track} from '@/lib/meta';
 
 // One shared copy of the customer's wishlist for every heart on the page.
 // null = not loaded yet; signedIn=false = visitor is not signed in.
@@ -58,14 +59,16 @@ export function useWishlist(productId: number): [boolean, () => Promise<'added' 
     if (!ids) await load();
     if (!signedIn) { try { localStorage.setItem(PENDING, String(productId)); } catch {} return 'login' as const; }
     const removing = !!ids?.has(productId);
+    const eid = removing ? '' : newEventId();
     try {
-      await api('wishlist/', removing ? 'DELETE' : 'POST', {product: productId});
+      await api('wishlist/', removing ? 'DELETE' : 'POST', {product: productId, ...(eid ? {event_id: eid, event_source_url: window.location.href} : {})});
     } catch {
       await load(true);
       if (!signedIn) { try { localStorage.setItem(PENDING, String(productId)); } catch {} return 'login' as const; }
       throw new Error('Could not update your wishlist. Please try again.');
     }
     if (removing) ids!.delete(productId); else ids!.add(productId);
+    if (!removing) track('AddToWishlist', {content_ids: [String(productId)], content_type: 'product', num_items: 1}, {eventId: eid, server: false});
     window.dispatchEvent(new Event(EVENT));
     return removing ? 'removed' as const : 'added' as const;
   };

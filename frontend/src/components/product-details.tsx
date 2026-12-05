@@ -8,6 +8,7 @@ import {rememberViewed} from '@/components/product-extras';
 import {TagPill} from '@/components/collection-page';
 import {Bag, Product, money, photo, discount} from '@/lib/types';
 import {api, bagChanged, err} from '@/lib/client';
+import {newEventId, productData, track} from '@/lib/meta';
 import type {PinInfo} from '@/lib/types';
 import {useWishlist, loginHere} from '@/lib/wishlist';
 import {COUPON_KEY} from '@/components/bag';
@@ -82,8 +83,10 @@ export function ProductDetails({product: p, phone, deliveryMessage, swatches = {
     try {
       // Buy Now: if this exact size/colour is already in the bag, set its quantity instead of adding more.
       const existing = buyNow ? (await api<Bag>('cart/')).items.find(i => i.variant.id === variant.id) : undefined;
-      if (existing && type !== 'custom') await api('cart/', 'PATCH', {id: existing.id, quantity: qty});
-      else await api('cart/', 'POST', {variant: variant.id, quantity: qty, measurements: type === 'custom' && fit ? {...fit.m, ...(Object.keys(fit.options).length ? {options: fit.options} : {})} : {}});
+      const eid = newEventId();
+      if (existing && type !== 'custom') await api('cart/', 'PATCH', {id: existing.id, quantity: qty, event_id: eid, event_source_url: window.location.href});
+      else await api('cart/', 'POST', {variant: variant.id, quantity: qty, event_id: eid, event_source_url: window.location.href, measurements: type === 'custom' && fit ? {...fit.m, ...(Object.keys(fit.options).length ? {options: fit.options} : {})} : {}});
+      track('AddToCart', productData(p, qty), {eventId: eid, server: false});
       bagChanged();
       const bag = await api<Bag>('cart/');
       setInBag(new Set(bag.items.map(i => i.variant.id)));
@@ -177,6 +180,8 @@ export function ProductDetails({product: p, phone, deliveryMessage, swatches = {
   }, []);
   // Remember this product for "Recently Viewed".
   useEffect(() => { rememberViewed({slug: p.slug, name: p.name, price: p.price, mrp: p.mrp, image: images[0]?.url || ''}); }, [p.slug]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Meta: ViewContent once per product view (browser pixel + Conversions API, deduplicated).
+  useEffect(() => { track('ViewContent', productData(p)); }, [p.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const addButton = (cls = '') => variantInBag && type !== 'custom' ? <Link href="/cart" className={`pd-btn pd-btn-bag pd-go-bag ${cls}`}><ShoppingBag size={18}/>Go to Bag <ArrowRight size={16}/></Link>
     : <button type="button" className={`pd-btn pd-btn-bag ${cls}`} disabled={!!busy} onClick={onAdd}>{busy === 'bag' ? 'Adding…' : 'Add To Cart'}</button>;
 
