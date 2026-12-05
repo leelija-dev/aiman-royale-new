@@ -953,3 +953,31 @@ class WishlistIdsTests(TestCase):
         p=Product.objects.create(name='Gown',slug='gown-w',price='5000',mrp='5000')
         c=APIClient();c.force_login(u);c.post('/api/wishlist/',{'product':p.id},format='json')
         self.assertEqual(c.get('/api/wishlist/ids/').data,{'signed_in':True,'ids':[p.id]})
+
+
+from shop.models import Collection, Occasion, MenuItem, MenuLink, FooterLink
+@override_settings(SECURE_SSL_REDIRECT=False,ALLOWED_HOSTS=['testserver'])
+class CollectionLabelAndFallbackTests(TestCase):
+    """Short category names in the filter sidebar, and where empty / unknown category pages send shoppers."""
+    def setUp(self):
+        cache.clear();self.c=APIClient()
+        self.sk=Collection.objects.create(name='Buy Embroidered Salwar Kameez Suits for Women Online',slug='salwar-kameez')
+        self.gown=Collection.objects.create(name='Shop Designer Gowns for Women Online',slug='gown',short_name='Gown')
+        self.pal=Collection.objects.create(name='Palazzo Suits',slug='palazzo-suits',parent=self.sk)
+        self.p=Product.objects.create(name='Rani Embroidered Suit',slug='rani-x',price='5000',mrp='5000')
+        self.p.collections.set([self.sk,self.gown])
+        FooterLink.objects.create(group=FooterLink._meta.get_field('group').choices[0][0],label='Salwar Kameez',url='/collections/salwar-kameez')
+    def test_filter_sidebar_uses_short_names(self):
+        names={c['slug']:c['name'] for c in self.c.get('/api/facets/?collection=gown').json()['collections']}
+        self.assertEqual(names,{'salwar-kameez':'Salwar Kameez','gown':'Gown'})
+        self.assertEqual(self.c.get('/api/collections/gown/').json()['label'],'Gown')
+    def test_redirects(self):
+        go=lambda s:self.c.get(f'/api/collections/{s}/redirect/').json()['to']
+        self.assertIsNone(go('gown'))                                   # has products: stays
+        self.assertEqual(go('palazzo-suits'),'/collections/salwar-kameez')  # empty: parent
+        o,_=Occasion.objects.get_or_create(slug='wedding',defaults={'name':'Wedding'});o.active=True;o.save();o.products.add(self.p)
+        self.assertEqual(go('wedding'),'/products?occasion=wedding')     # occasion
+        self.assertEqual(go('embroidered'),'/products?q=embroidered')   # product words
+        self.assertIsNone(go('no-such-thing'))                          # true 404
+        MenuLink.objects.create(item=MenuItem.objects.create(label='Bridal',url='/collections/bridal'),group='Style',label='Bridal',url='/collections/bridal')
+        self.assertEqual(go('bridal'),'/products')                      # our own menu link: All products

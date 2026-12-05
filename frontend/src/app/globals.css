@@ -2276,3 +2276,32 @@ body:has(.az-bar.show) .whatsapp-float{bottom:84px}
 .pc-dots button.on{width:32px}.pc-dots button.on:after{width:26px;background:#fff}
 .pc-dots.static button:after{background:#f6d5df}.pc-dots.static button.on:after{background:#a10000}
 .lh-notes-by small{color:#666666}
+/* Dec 4: custom 404 page */
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+.nf{background:linear-gradient(180deg,#fdeef3 0,#fff 420px)}
+.nf-hero{max-width:760px;margin:0 auto;padding:56px 22px 48px;text-align:center}
+.nf-code{margin:0;font-family:var(--font-serif),Georgia,serif;font-size:clamp(96px,16vw,168px);line-height:1;font-weight:600;color:#a10000;letter-spacing:-2px}
+.nf-code span{display:inline-block;color:transparent;-webkit-text-stroke:2px #a10000;transform:translateY(-4px)}
+.nf-hero .eyebrow{margin:18px 0 8px;color:#a10000;letter-spacing:3px}
+.nf-hero h1{margin:0 0 12px;font-size:clamp(28px,4vw,42px);line-height:1.15;color:#000}
+.nf-text{margin:0 auto 26px;max-width:540px;font-size:16px;line-height:1.6;color:#444444}
+.nf-search{display:flex;max-width:480px;margin:0 auto 22px;border:1px solid #e7b8c6;border-radius:999px;background:#fff;overflow:hidden;box-shadow:0 8px 24px rgba(161,0,0,.07)}
+.nf-search input{flex:1;min-width:0;border:0;padding:14px 20px;font:inherit;font-size:15px;background:transparent;outline:none}
+.nf-search button{width:54px;border:0;background:#a10000;color:#fff;cursor:pointer;display:grid;place-items:center}
+.nf-search:focus-within{border-color:#a10000}
+.nf-actions{display:flex;flex-wrap:wrap;justify-content:center;gap:12px;margin-bottom:28px}
+.nf-actions .button{min-width:180px}
+.nf-cats{display:flex;flex-wrap:wrap;justify-content:center;gap:10px}
+.nf-cats a{padding:8px 16px;border:1px solid #f6d5df;border-radius:999px;background:#fff;color:#333333;font-size:14px;text-decoration:none;transition:.2s}
+.nf-cats a:hover{border-color:#a10000;color:#a10000}
+.nf-picks{max-width:1240px;margin:0 auto;padding:10px 22px 64px}
+.nf-picks-head{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin-bottom:18px;border-top:1px solid #f6d5df;padding-top:34px}
+.nf-picks-head h2{margin:0;font-size:clamp(24px,3vw,32px)}
+.nf-picks-head a{display:inline-flex;align-items:center;gap:6px;color:#a10000;font-weight:500;text-decoration:none}
+.nf-grid{grid-template-columns:repeat(4,minmax(0,1fr))!important}
+@media(max-width:900px){.nf-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}.nf-hero{padding:40px 18px 36px}.nf-actions .button{min-width:0;flex:1}}
+.nav-progress{position:fixed;top:0;left:0;z-index:9999;height:3px;width:100%;background:linear-gradient(90deg,#a10000,#e7b8c6,#a10000);background-size:200% 100%;transform-origin:left;animation:navp 1.6s ease-out forwards,navs 1.2s linear infinite}
+@keyframes navp{0%{transform:scaleX(.05)}60%{transform:scaleX(.7)}100%{transform:scaleX(.9)}}
+@keyframes navs{to{background-position:-200% 0}}
+@media(prefers-reduced-motion:reduce){.nav-progress{animation:none;transform:scaleX(.6)}}
+@media(max-width:900px){.nf-actions .button{white-space:nowrap;padding-left:12px;padding-right:12px}}

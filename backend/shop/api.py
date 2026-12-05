@@ -135,11 +135,11 @@ def link_image(url,used=None):
 def menu_data():
     """Main menu for the header, managed in admin (Menu items)."""
     occasions=list(Occasion.objects.filter(active=True))
-    items=[]
+    items=[];labels=collection_labels()
     for m in MenuItem.objects.filter(active=True).prefetch_related('links'):
         groups={'Style':[],'Occasion':[],'Collection':[]}
         if m.auto_styles:
-            groups['Style']=[{'label':c.name,'href':f'/collections/{c.slug}','count':c.n,'image':collection_cover(c)} for c in style_collections(m.url)[:12]]
+            groups['Style']=[{'label':collection_label(c,labels),'href':f'/collections/{c.slug}','count':c.n,'image':collection_cover(c)} for c in style_collections(m.url)[:12]]
         used=set()
         feature=media_url(m.feature_image) or link_image(m.url,used)  # 'See All' card picture, not repeated below
         for l in m.links.all():groups[l.group].append({'label':l.label,'href':l.url,'image':link_image(l.url,used)})
@@ -166,7 +166,7 @@ def facets(request):
         c=colours.setdefault(key,{'name':swatches[key].name if key in swatches else name.strip().title(),'hex':swatches[key].hex if key in swatches else '#b9aca3','products':set(),'order':swatches[key].sort_order if key in swatches else 9999})
         c['products'].add(pid)
     price=base.aggregate(min=Min('price'),max=Max('price'))
-    cols=Collection.objects.filter(active=True).annotate(n=Count('products',filter=Q(products__id__in=ids),distinct=True)).filter(n__gt=0).order_by('-n','name')
+    cols=Collection.objects.filter(active=True).annotate(n=Count('products',filter=Q(products__id__in=ids),distinct=True)).filter(n__gt=0).order_by('-n','name');labels=collection_labels()
     prices=list(base.values_list('price',flat=True).distinct())
     buckets=[]
     for lo,hi in zip([None]+PRICE_STEPS,PRICE_STEPS+[None]):
@@ -177,7 +177,7 @@ def facets(request):
                      'colours':[{'name':c['name'],'hex':c['hex'],'count':len(c['products'])} for c in sorted(colours.values(),key=lambda c:(c['order'],c['name']))],
                      'price':{'min':price['min'] or 0,'max':price['max'] or 0},
                      'price_ranges':buckets,
-                     'collections':[{'name':c.name,'slug':c.slug,'count':c.n} for c in cols],
+                     'collections':[{'name':collection_label(c,labels),'slug':c.slug,'count':c.n} for c in cols],
                      'count':len(ids)})
 @api_view(['GET','POST'])
 def reviews(request,slug):
@@ -224,7 +224,8 @@ def home(request):
         if sec.kind=='strip' and not out[-1]['cards']:
             # No cards entered in admin: show the collections that have products, each linking to its own page.
             cols=Collection.objects.filter(active=True,products__active=True).annotate(n=Count('products',distinct=True)).order_by('-n','name')[:8]
-            out[-1]['cards']=[{'label':'','title':c.name,'text':'','bullets':[],'caption':'Shop Now →','href':f'/collections/{c.slug}','button':'','icon':'','image':collection_cover(c)} for c in cols]
+            labels=collection_labels()
+            out[-1]['cards']=[{'label':'','title':collection_label(c,labels),'text':'','bullets':[],'caption':'Shop Now →','href':f'/collections/{c.slug}','button':'','icon':'','image':collection_cover(c)} for c in cols]
     return Response({'sections':out})
 @api_view(['GET'])
 def products(request,slug=None):
@@ -294,6 +295,28 @@ def category_content(c):
             'faqs':entries('faq'),'guides':entries('guide'),'details':c.details,
             'fitting':{'title':s.fitting_title,'text':s.fitting_text,'button':s.fitting_button,
                        'steps':[x.strip() for x in s.fitting_steps.split('|') if x.strip()],'image':media_url(s.fitting_image)}}
+GENERIC_WORDS={'suit','suits','set','sets','dress','dresses','women','woman','womens','wear','collection','collections','designer','buy','shop','online','for','and','with','new','the','outfit','outfits','style','styles'}
+def collection_fallback(slug,c=None):
+    """Where to send a shopper when /collections/<slug> has no products to show (or does not exist):
+    the matching occasion, the parent collection, a product search for the category's own words, or
+    All products for a real category / a link used in the menu or footer. None means a true 404."""
+    live=Product.objects.filter(active=True)
+    words=[w for w in re.split(r'[^a-z0-9]+',f"{slug} {c.short_name if c else ''}".lower()) if w and w not in GENERIC_WORDS]
+    for o in Occasion.objects.filter(active=True):
+        if (o.slug==slug or o.slug in words or o.name.lower() in words) and live.filter(occasions=o).exists():return f'/products?occasion={o.slug}'
+    if c and c.parent_id and c.parent.active and live.filter(collections=c.parent).exists():return f'/collections/{c.parent.slug}'
+    for w in words:
+        for term in dict.fromkeys([w,w[:-1] if len(w)>4 and w.endswith('s') else w]):
+            if len(term)>=4 and live.filter(Q(name__icontains=term)|Q(description__icontains=term)).exists():return f'/products?q={term}'
+    linked=f'/collections/{slug}'
+    if c or any(m.objects.filter(url__in=[linked,linked+'/']).exists() for m in (MenuItem,MenuLink,FooterLink)):return '/products'
+    return None
+@api_view(['GET'])
+def collection_redirect(request,slug):
+    """{"to": url or null}: used by the category page when the category is missing or has no products."""
+    c=Collection.objects.filter(slug=slug,active=True).first()
+    if c and Product.objects.filter(active=True,collections=c).exists():return Response({'to':None})
+    return Response({'to':collection_fallback(slug,c)})
 @api_view(['GET'])
 def collection(request,slug):
     c=get_object_or_404(Collection,slug=slug,active=True)
