@@ -132,6 +132,8 @@ WHATSAPP_GRAPH_VERSION=os.getenv('WHATSAPP_GRAPH_VERSION','')
 # Calendly personal access token (Calendly → Integrations → API & Webhooks). Optional: with it, the
 # booked date/time and attendee are fetched and shown under My Account → Appointments.
 CALENDLY_TOKEN=os.getenv('CALENDLY_TOKEN','').strip().strip('"')
+# Booking page link for /appointment. When set in .env it is used instead of the link in Admin → Site settings.
+CALENDLY_URL=os.getenv('CALENDLY_URL','').strip().strip('"').strip("'")
 # Meta Pixel + Conversions API. The pixel ID is public (returned by /api/site/ so the
 # storefront can load fbevents.js); the CAPI token stays server-side only.
 META_PIXEL_ID=os.getenv('META_PIXEL_ID','').strip().strip('"')
