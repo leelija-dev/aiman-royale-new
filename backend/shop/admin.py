@@ -1,3 +1,5 @@
+from django.utils.safestring import mark_safe
+from django.utils.html import format_html
 from django.contrib import admin
 from django.db import models
 from django.contrib.auth.admin import UserAdmin
@@ -217,6 +219,7 @@ class AppointmentAdmin(admin.ModelAdmin):
 @admin.register(SiteSettings)
 class SettingsAdmin(admin.ModelAdmin):
     fieldsets=((None,{'fields':('name','announcement','hero_title','hero_description','hero_image')}),
+               ('Logo',{'fields':('logo','logo_preview','logo_alt'),'description':'Upload a new logo here; it replaces the header logo on every page within about a minute.'}),
                ('Homepage schema (SEO)',{'fields':('schema_json',),'description':'Custom JSON-LD added to the homepage, e.g. Organization, WebSite, LocalBusiness.'}),
                ('Contact',{'fields':('phone','email','address','gstin','delivery_message')}),
                ('Size guide popup',{'fields':('size_guide_note','size_chart_pdf')}),
@@ -226,6 +229,11 @@ class SettingsAdmin(admin.ModelAdmin):
                ('Category page defaults ({name} = collection name)',{'fields':('category_tagline','category_seo_heading','category_seo_body')}),
                ('Fitting banner (all category pages)',{'fields':('fitting_title','fitting_text','fitting_button','fitting_steps','fitting_image')}),
                ('All Products page (/products)',{'fields':('shop_eyebrow','shop_title','shop_text','shop_image','shop_heading','shop_subheading','shop_fitting_title','shop_fitting_text','shop_fitting_note','shop_fitting_image','shop_trust')}))
+    readonly_fields=('logo_preview',)
+    @admin.display(description='Current logo')
+    def logo_preview(self,o):
+        src=o.logo.url if o and o.logo else '/images/logo.webp'
+        return format_html('<img src="{}" alt="" style="height:44px;width:auto;padding:10px 14px;background:#fff;border:1px solid #f6d5df;border-radius:6px">{}',src,'' if o and o.logo else mark_safe('<br><small>Built-in logo (no upload yet)</small>'))
     def has_add_permission(self,request):return not SiteSettings.objects.exists()
     def has_delete_permission(self,*args):return False
 admin.site.register([AppointmentSlot,Subscriber,Page])
