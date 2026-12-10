@@ -981,3 +981,20 @@ class CollectionLabelAndFallbackTests(TestCase):
         self.assertIsNone(go('no-such-thing'))                          # true 404
         MenuLink.objects.create(item=MenuItem.objects.create(label='Bridal',url='/collections/bridal'),group='Style',label='Bridal',url='/collections/bridal')
         self.assertEqual(go('bridal'),'/products')                      # our own menu link: All products
+
+
+@override_settings(SECURE_SSL_REDIRECT=False,ALLOWED_HOSTS=['testserver'])
+class SiteLogoTests(TestCase):
+    def test_default_and_uploaded_logo(self):
+        import io,tempfile
+        from PIL import Image
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        from shop.models import SiteSettings
+        cache.clear()
+        d=APIClient().get('/api/site/').json()
+        self.assertEqual(d['logo'],{'src':'/images/logo.webp','width':979,'height':160});self.assertEqual(d['logo_alt'],'Aiman Royale')
+        buf=io.BytesIO();Image.new('RGBA',(600,100),(200,0,120,255)).save(buf,'PNG')
+        with self.settings(MEDIA_ROOT=tempfile.mkdtemp()):
+            s=SiteSettings.current();s.logo=SimpleUploadedFile('new-logo.png',buf.getvalue(),'image/png');s.logo_alt='Aiman Royale logo';s.save()
+            cache.clear();d=APIClient().get('/api/site/').json()
+            self.assertTrue(d['logo']['src'].endswith('.png'));self.assertEqual((d['logo']['width'],d['logo']['height']),(600,100));self.assertEqual(d['logo_alt'],'Aiman Royale logo')

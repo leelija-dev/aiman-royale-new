@@ -2305,3 +2305,8 @@ body:has(.az-bar.show) .whatsapp-float{bottom:84px}
 @keyframes navs{to{background-position:-200% 0}}
 @media(prefers-reduced-motion:reduce){.nav-progress{animation:none;transform:scaleX(.6)}}
 @media(max-width:900px){.nf-actions .button{white-space:nowrap;padding-left:12px;padding-right:12px}}
+/* Dec 10: image logo (uploaded in Admin → Site settings → Logo) */
+.hk-logo{display:inline-flex;align-items:center;line-height:0}
+.hk-logo-img{display:block;height:46px;width:auto;max-width:100%}
+@media(max-width:900px){.hk-logo-img{height:34px}}
+@media(max-width:380px){.hk-logo-img{height:28px}}

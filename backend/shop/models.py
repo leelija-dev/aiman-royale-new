@@ -6,6 +6,16 @@ from django.contrib.auth.models import AbstractUser
 from django.core.validators import MinValueValidator, MaxValueValidator
 from django.conf import settings
 
+MAX_IMAGE_MB=10
+
+
+def validate_image_size(f):
+    """Photos up to 10 MB are accepted."""
+    from django.core.exceptions import ValidationError as VE
+    if f and getattr(f,'size',0)>MAX_IMAGE_MB*1024*1024:
+        raise VE(f'This photo is {f.size/1024/1024:.1f} MB. Please upload a photo up to {MAX_IMAGE_MB} MB.')
+
+
 class Customer(AbstractUser):
     phone=models.CharField(max_length=16,unique=True,null=True,blank=True)
     marketing_opt_in=models.BooleanField(default=False)
@@ -46,6 +56,10 @@ class SiteSettings(models.Model):
     hero_title=models.CharField(max_length=180,default='Shop Luxury\nCrafted For You')
     hero_description=models.CharField(max_length=240,default='Designer ethnic wear for every celebration. Find your style, make it yours.')
     hero_image=models.ImageField(upload_to='editorial/',blank=True)
+    logo=models.ImageField('Logo',upload_to='branding/',blank=True,width_field='logo_width',height_field='logo_height',validators=[validate_image_size],
+        help_text='Header logo. Use a PNG or WebP with a transparent background, at least 160 px tall (e.g. 980 × 160). Leave empty to use the built-in Aiman Royale logo.')
+    logo_width=models.PositiveIntegerField(null=True,blank=True,editable=False);logo_height=models.PositiveIntegerField(null=True,blank=True,editable=False)
+    logo_alt=models.CharField('Logo alt text',max_length=120,default='Aiman Royale',help_text='Read by screen readers and search engines.')
     phone=models.CharField(max_length=20,default='919163892445')
     email=models.EmailField(default='contact.aimanroyale@gmail.com')
     address=models.TextField(default='Islampur, Kadambagachhi, North 24 Parganas, Kol-700125, West Bengal, India')
@@ -203,14 +217,6 @@ class Product(models.Model):
     class Meta:ordering=['-featured','-created_at'];indexes=[models.Index(fields=['active','price'])]
     def __str__(self):return self.name
 
-MAX_IMAGE_MB=10
-
-
-def validate_image_size(f):
-    """Photos up to 10 MB are accepted."""
-    from django.core.exceptions import ValidationError as VE
-    if f and getattr(f,'size',0)>MAX_IMAGE_MB*1024*1024:
-        raise VE(f'This photo is {f.size/1024/1024:.1f} MB. Please upload a photo up to {MAX_IMAGE_MB} MB.')
 
 
 def shrink_upload(field_file,max_side=2400):

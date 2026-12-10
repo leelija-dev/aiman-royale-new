@@ -80,7 +80,10 @@ export function Header({site}: {site: Site}) {
       <div className="hk-row">
         <button className="icon hk-burger" aria-label={open ? 'Close menu' : 'Open menu'} aria-expanded={open} onClick={() => setOpen(!open)}>{open ? <X/> : <Menu/>}</button>
         {searchForm('hk-search-desk')}
-        <Link href="/" className="brand hk-logo" aria-label="Aiman Royale home">Aiman <em>Royale</em></Link>
+        <Link href="/" className="brand hk-logo" aria-label={`${site.name || 'Aiman Royale'} home`}>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img className="hk-logo-img" src={site.logo?.src || '/images/logo.webp'} width={site.logo?.width || 979} height={site.logo?.height || 160} alt={site.logo_alt || site.name || 'Aiman Royale'} fetchPriority="high" decoding="async"/>
+        </Link>
         <div className="hk-actions">
           <Link href="/appointment" className="icon hk-appt" aria-label="Book Appointment" title="Book Appointment"><CalendarDays/></Link>
           <AccountMenu/>
