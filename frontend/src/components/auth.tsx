@@ -6,7 +6,12 @@ function GoogleIcon(){return <svg width="18" height="18" viewBox="0 0 48 48" ari
 export function AuthForm({register=false,whatsappReady=false,googleReady=false}:{register?:boolean;whatsappReady?:boolean;googleReady?:boolean}){
  const [mode,setMode]=useState('email'),[challenge,setChallenge]=useState(''),[show,setShow]=useState(false),[busy,setBusy]=useState(false),[message,setMessage]=useState('');const router=useRouter();
  const [next,setNext]=useState('/account');
- useEffect(()=>{const q=new URLSearchParams(window.location.search);setNext(q.get('next')||q.get('redirect')||'/account');const e=q.get('error');if(e&&GOOGLE_ERRORS[e])setMessage(GOOGLE_ERRORS[e]);},[]);
+ useEffect(()=>{const q=new URLSearchParams(window.location.search);setNext(q.get('next')||q.get('redirect')||'/account');const e=q.get('error');if(e&&GOOGLE_ERRORS[e])setMessage(GOOGLE_ERRORS[e]);
+  // Backup for the server check: already signed in (e.g. page restored from the browser cache) → leave the form.
+  api<{user:unknown}>('auth/me/').then(r=>{if(!r.user)return;const t=q.get('next')||q.get('redirect')||'';router.replace(/^\/(?!\/|\\)(?!(login|register)(\/|\?|#|$))/.test(t)?t:'/account');}).catch(()=>{});
+  const restored=(ev:PageTransitionEvent)=>{if(ev.persisted)window.location.reload();};  // Back button after signing in
+  window.addEventListener('pageshow',restored);return ()=>window.removeEventListener('pageshow',restored);
+ },[router]);
  async function submit(e:React.FormEvent<HTMLFormElement>){e.preventDefault();setBusy(true);setMessage('');const f=new FormData(e.currentTarget);try{
  if(mode==='whatsapp'&&!challenge){const d=await api<{challenge:string}>('auth/otp/send/','POST',{name:f.get('name'),phone:f.get('phone'),purpose:register?'register':'login',consent:true});setChallenge(d.challenge);setMessage('A verification code has been sent to your WhatsApp.');return;}
  if(mode==='email'&&register&&f.get('password')!==f.get('password_confirmation'))throw Error('Passwords do not match.');
