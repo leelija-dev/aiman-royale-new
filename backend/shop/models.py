@@ -80,7 +80,7 @@ class SiteSettings(models.Model):
     fitting_image=models.ImageField('Fitting banner image',upload_to='editorial/',blank=True)
     size_guide_note=models.CharField('Size guide note',max_length=300,default='This is a standard size guide for basic body measurements. There may be slight variations depending on the garment type and fit.')
     size_chart_pdf=models.FileField('Size chart PDF',upload_to='size-guide/',blank=True,help_text='Optional. Without a file, the Download button creates a printable PDF of the chart.')
-    calendly_url=models.URLField('Calendly link',blank=True,default='https://calendly.com/susmitaghosh-leelija/30min',help_text='Appointment page uses Calendly when set.')
+    calendly_url=models.URLField('Calendly link',blank=True,default='https://calendly.com/aiman-royale/30min',help_text='Appointment page uses Calendly when set. CALENDLY_URL in the server .env file, if set, takes priority over this field.')
     calendly_primary_color=models.CharField(max_length=6,default='A10000',help_text='Hex without #')
     calendly_text_color=models.CharField(max_length=6,default='EC4899')
     calendly_background_color=models.CharField(max_length=6,default='FCE7F3')

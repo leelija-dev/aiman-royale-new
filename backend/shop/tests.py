@@ -1021,3 +1021,14 @@ class SiteFaviconTests(TestCase):
             s.favicon=self._png(1024,1024);s.full_clean();s.save();s.refresh_from_db()
             self.assertEqual((s.favicon_width,s.favicon_height),(512,512))
             cache.clear();self.assertTrue(APIClient().get('/api/site/').json()['favicon'].endswith('.png'))
+
+
+@override_settings(SECURE_SSL_REDIRECT=False,ALLOWED_HOSTS=['testserver'])
+class CalendlyLinkTests(TestCase):
+    def test_env_link_wins_over_admin_field(self):
+        from shop.models import SiteSettings
+        s=SiteSettings.current();s.calendly_url='https://calendly.com/someone/30min';s.save()
+        with self.settings(CALENDLY_URL='https://calendly.com/aiman-royale/30min'):
+            cache.clear();self.assertEqual(APIClient().get('/api/site/').json()['calendly']['url'],'https://calendly.com/aiman-royale/30min')
+        with self.settings(CALENDLY_URL=''):
+            cache.clear();self.assertEqual(APIClient().get('/api/site/').json()['calendly']['url'],'https://calendly.com/someone/30min')
