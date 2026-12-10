@@ -59,6 +59,9 @@ class SiteSettings(models.Model):
     logo=models.ImageField('Logo',upload_to='branding/',blank=True,width_field='logo_width',height_field='logo_height',validators=[validate_image_size],
         help_text='Header logo. Use a PNG or WebP with a transparent background, at least 160 px tall (e.g. 980 × 160). Leave empty to use the built-in Aiman Royale logo.')
     logo_width=models.PositiveIntegerField(null=True,blank=True,editable=False);logo_height=models.PositiveIntegerField(null=True,blank=True,editable=False)
+    favicon=models.ImageField('Favicon (browser tab icon)',upload_to='branding/',blank=True,width_field='favicon_width',height_field='favicon_height',validators=[validate_image_size],
+        help_text='Square PNG (best 512 × 512, at least 48 × 48). Shown in browser tabs, bookmarks, phone home screens and Google results. Leave empty to use the built-in AR icon.')
+    favicon_width=models.PositiveIntegerField(null=True,blank=True,editable=False);favicon_height=models.PositiveIntegerField(null=True,blank=True,editable=False)
     logo_alt=models.CharField('Logo alt text',max_length=120,default='Aiman Royale',help_text='Read by screen readers and search engines.')
     phone=models.CharField(max_length=20,default='919163892445')
     email=models.EmailField(default='contact.aimanroyale@gmail.com')
@@ -113,7 +116,20 @@ class SiteSettings(models.Model):
     class Meta:verbose_name='Site settings';verbose_name_plural='Site settings'
     @classmethod
     def current(cls): return cls.objects.get_or_create(pk=1)[0]
-    def save(self,*args,**kwargs): self.pk=1;super().save(*args,**kwargs)
+    def clean(self):
+        super().clean()
+        f=self.favicon
+        if f and not getattr(f,'_committed',True):
+            from PIL import Image
+            from django.core.exceptions import ValidationError as VE
+            try:f.seek(0);w,h=Image.open(f).size;f.seek(0)
+            except Exception:raise VE({'favicon':'Upload a PNG, WebP or JPG image.'})
+            if abs(w-h)>max(2,0.02*max(w,h)):raise VE({'favicon':f'The favicon must be square (this image is {w} × {h} px).'})
+            if w<48:raise VE({'favicon':f'The favicon must be at least 48 × 48 px (this image is {w} × {h} px).'})
+    def save(self,*args,**kwargs):
+        self.pk=1
+        if self.favicon:shrink_upload(self.favicon,512)  # big uploads become 512 px, plenty for every icon size
+        super().save(*args,**kwargs)
     def __str__(self):return self.name
 
 class Collection(models.Model):

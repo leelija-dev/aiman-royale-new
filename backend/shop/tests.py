@@ -998,3 +998,26 @@ class SiteLogoTests(TestCase):
             s=SiteSettings.current();s.logo=SimpleUploadedFile('new-logo.png',buf.getvalue(),'image/png');s.logo_alt='Aiman Royale logo';s.save()
             cache.clear();d=APIClient().get('/api/site/').json()
             self.assertTrue(d['logo']['src'].endswith('.png'));self.assertEqual((d['logo']['width'],d['logo']['height']),(600,100));self.assertEqual(d['logo_alt'],'Aiman Royale logo')
+
+
+@override_settings(SECURE_SSL_REDIRECT=False,ALLOWED_HOSTS=['testserver'])
+class SiteFaviconTests(TestCase):
+    def _png(self,w,h):
+        import io
+        from PIL import Image
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        b=io.BytesIO();Image.new('RGBA',(w,h),(200,0,120,255)).save(b,'PNG');return SimpleUploadedFile('fav.png',b.getvalue(),'image/png')
+    def test_favicon_validated_shrunk_and_served(self):
+        import tempfile
+        from django.core.exceptions import ValidationError
+        from shop.models import SiteSettings
+        SiteSettings.current().save()  # saving settings without a favicon still works
+        cache.clear();self.assertEqual(APIClient().get('/api/site/').json()['favicon'],'')
+        with self.settings(MEDIA_ROOT=tempfile.mkdtemp()):
+            s=SiteSettings.current()
+            for w,h in ((300,200),(32,32)):
+                s.favicon=self._png(w,h)
+                with self.assertRaises(ValidationError):s.full_clean()
+            s.favicon=self._png(1024,1024);s.full_clean();s.save();s.refresh_from_db()
+            self.assertEqual((s.favicon_width,s.favicon_height),(512,512))
+            cache.clear();self.assertTrue(APIClient().get('/api/site/').json()['favicon'].endswith('.png'))
