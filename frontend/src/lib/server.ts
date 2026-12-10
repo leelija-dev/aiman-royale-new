@@ -20,3 +20,21 @@ export async function get<T>(path:string):Promise<T>{
  return res.json();
 }
 export const origin=process.env.NEXT_PUBLIC_SITE_URL||'http://localhost:3000';
+
+/** Is the visitor signed in? Asks the backend with their session cookie (server side, never cached). */
+export async function signedIn():Promise<boolean>{
+ const {cookies}=await import('next/headers');
+ const sid=(await cookies()).get('sessionid')?.value;
+ if(!sid)return false;
+ try{
+  const res=await fetch(`${process.env.INTERNAL_API_URL||'http://127.0.0.1:8000'}/api/auth/me/`,{cache:'no-store',signal:AbortSignal.timeout(5000),
+   headers:{'X-Forwarded-Proto':process.env.INTERNAL_REQUEST_SCHEME||'http',...(token?{'X-Internal-Token':token}:{}),Cookie:`sessionid=${encodeURIComponent(sid)}`}});
+  return res.ok&&!!(await res.json())?.user;
+ }catch{return false;}
+}
+/** Where to go after sign-in: a same-site path from ?next= / ?redirect=, never back to /login or /register. */
+export function safeNext(v?:string|string[]):string{
+ const s=Array.isArray(v)?v[0]:v;
+ if(!s||!s.startsWith('/')||s.startsWith('//')||s.startsWith('/\\')||/^\/(login|register)(\/|\?|#|$)/.test(s))return '/account';
+ return s;
+}
