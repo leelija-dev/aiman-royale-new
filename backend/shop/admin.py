@@ -219,7 +219,7 @@ class AppointmentAdmin(admin.ModelAdmin):
 @admin.register(SiteSettings)
 class SettingsAdmin(admin.ModelAdmin):
     fieldsets=((None,{'fields':('name','announcement','hero_title','hero_description','hero_image')}),
-               ('Logo',{'fields':('logo','logo_preview','logo_alt'),'description':'Upload a new logo here; it replaces the header logo on every page within about a minute.'}),
+               ('Logo & favicon',{'fields':('logo','logo_preview','logo_alt','favicon','favicon_preview'),'description':'Upload a new logo or favicon here; the website updates within about a minute (browsers may keep an old tab icon until the page is reopened).'}),
                ('Homepage schema (SEO)',{'fields':('schema_json',),'description':'Custom JSON-LD added to the homepage, e.g. Organization, WebSite, LocalBusiness.'}),
                ('Contact',{'fields':('phone','email','address','gstin','delivery_message')}),
                ('Size guide popup',{'fields':('size_guide_note','size_chart_pdf')}),
@@ -229,7 +229,11 @@ class SettingsAdmin(admin.ModelAdmin):
                ('Category page defaults ({name} = collection name)',{'fields':('category_tagline','category_seo_heading','category_seo_body')}),
                ('Fitting banner (all category pages)',{'fields':('fitting_title','fitting_text','fitting_button','fitting_steps','fitting_image')}),
                ('All Products page (/products)',{'fields':('shop_eyebrow','shop_title','shop_text','shop_image','shop_heading','shop_subheading','shop_fitting_title','shop_fitting_text','shop_fitting_note','shop_fitting_image','shop_trust')}))
-    readonly_fields=('logo_preview',)
+    readonly_fields=('logo_preview','favicon_preview')
+    @admin.display(description='Current favicon')
+    def favicon_preview(self,o):
+        src=o.favicon.url if o and o.favicon else '/icons/icon-192.png'
+        return format_html('<img src="{}" alt="" style="width:64px;height:64px;border:1px solid #f6d5df;border-radius:10px;margin-right:12px;vertical-align:middle"><img src="{}" alt="" style="width:16px;height:16px;vertical-align:middle"> <small>tab size</small>{}',src,src,'' if o and o.favicon else mark_safe('<br><small>Built-in AR icon (no upload yet)</small>'))
     @admin.display(description='Current logo')
     def logo_preview(self,o):
         src=o.logo.url if o and o.logo else '/images/logo.webp'
