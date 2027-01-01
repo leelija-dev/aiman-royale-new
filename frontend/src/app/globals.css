@@ -2311,10 +2311,10 @@ body:has(.az-bar.show) .whatsapp-float{bottom:84px}
 @media(max-width:900px){.hk-logo-img{height:34px}}
 @media(max-width:380px){.hk-logo-img{height:28px}}
 /* Jan 2027: Occasion banner (homepage, right after the hero) */
-.occ{max-width:1240px;margin:36px auto 8px;padding:0 20px}
+.occ{margin:0;padding:0}.home-wrap .occ-sec{padding:28px 0 6px}
 .occ-head{text-align:center;margin-bottom:18px}.occ-head h2{margin:0;font-size:clamp(24px,3vw,34px)}.occ-head p{margin:6px 0 0;color:#555555}
 .occ-eyebrow{margin:0 0 6px!important;color:#a10000!important;letter-spacing:3px;font-size:12px;font-weight:600;text-transform:uppercase}
-.occ-frame{position:relative;display:block;aspect-ratio:3/1;border-radius:18px;overflow:hidden;isolation:isolate;box-shadow:0 18px 44px rgba(125,10,46,.22);transition:transform .45s cubic-bezier(.2,.7,.2,1),box-shadow .45s}
+.occ-frame{position:relative;display:block;aspect-ratio:3/1;border-radius:6px;overflow:hidden;isolation:isolate;box-shadow:0 18px 44px rgba(125,10,46,.22);transition:transform .45s cubic-bezier(.2,.7,.2,1),box-shadow .45s}
 .occ-frame img{object-fit:cover;transition:transform 1.2s cubic-bezier(.2,.7,.2,1)}
 .occ-frame:hover{transform:translateY(-4px);box-shadow:0 26px 60px rgba(125,10,46,.32)}.occ-frame:hover img{transform:scale(1.035)}
 .occ-frame:focus-visible{outline:3px solid #a10000;outline-offset:4px}
@@ -2323,5 +2323,5 @@ body:has(.az-bar.show) .whatsapp-float{bottom:84px}
 @keyframes occShine{0%{background-position:150% 0}45%,100%{background-position:-60% 0}}
 .occ-cta{position:absolute;z-index:2;right:4%;bottom:10%;display:inline-flex;align-items:center;gap:8px;padding:12px 24px;border-radius:999px;background:linear-gradient(90deg,#f6e2a6,#d8ad5a,#f3d78a);color:#6b0014;font-weight:600;letter-spacing:1px;text-transform:uppercase;font-size:14px;box-shadow:0 8px 24px rgba(0,0,0,.25);animation:occPulse 2.4s ease-in-out infinite}
 @keyframes occPulse{0%,100%{box-shadow:0 8px 24px rgba(0,0,0,.25),0 0 0 0 rgba(246,226,166,.55)}50%{box-shadow:0 8px 24px rgba(0,0,0,.25),0 0 0 12px rgba(246,226,166,0)}}
-@media(max-width:700px){.occ{margin:22px auto 4px;padding:0}.occ-frame{border-radius:14px}.occ-frame.has-mobile{aspect-ratio:4/5}.occ-cta{left:50%;right:auto;transform:translateX(-50%);bottom:6%}}
+@media(max-width:700px){.home-wrap .occ-sec{padding:16px 0 2px}.occ-frame.has-mobile{aspect-ratio:4/5}.occ-cta{left:50%;right:auto;transform:translateX(-50%);bottom:6%}}
 @media(prefers-reduced-motion:reduce){.occ-shine,.occ-cta{animation:none}.occ-frame,.occ-frame img{transition:none}.occ-frame:hover{transform:none}.occ-frame:hover img{transform:none}}
