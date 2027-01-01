@@ -1032,3 +1032,13 @@ class CalendlyLinkTests(TestCase):
             cache.clear();self.assertEqual(APIClient().get('/api/site/').json()['calendly']['url'],'https://calendly.com/aiman-royale/30min')
         with self.settings(CALENDLY_URL=''):
             cache.clear();self.assertEqual(APIClient().get('/api/site/').json()['calendly']['url'],'https://calendly.com/someone/30min')
+
+
+@override_settings(SECURE_SSL_REDIRECT=False,ALLOWED_HOSTS=['testserver'])
+class DiscountSortTests(TestCase):
+    def test_sort_by_discount_high_to_low(self):
+        cache.clear()
+        for slug,price,mrp in [('ten','9000','10000'),('seventy','3000','10000'),('none','5000','5000'),('fifty','2500','5000'),('fifty-big','5000','10000')]:
+            Product.objects.create(name=slug,slug=slug,price=price,mrp=mrp)
+        got=[p['slug'] for p in APIClient().get('/api/products/?sort=discount').json()['results']]
+        self.assertEqual(got,['seventy','fifty-big','fifty','ten','none'])

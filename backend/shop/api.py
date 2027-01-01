@@ -9,7 +9,7 @@ from django.core.exceptions import ValidationError as DjangoValidationError
 from django.core.validators import validate_email
 from rest_framework.exceptions import NotFound,NotAuthenticated
 from django.db import transaction,IntegrityError
-from django.db.models import Q,Count,Min,Max,Avg,F
+from django.db.models import Q,Count,Min,Max,Avg,F,ExpressionWrapper,DecimalField
 from django.utils.text import slugify
 from django.http import JsonResponse
 from django.middleware.csrf import get_token
@@ -273,7 +273,10 @@ def products(request,slug=None):
     order={'price-asc':'price','price-desc':'-price','newest':'-created_at','name':'name'}.get(p.get('sort'),'-featured')
     wanted=[slugify(v) for v in p.getlist('occasion') if v]
     if wanted:q=q.filter(occasions__slug__in=wanted,occasions__active=True)
-    q=q.distinct().order_by(order,'id')
+    if p.get('sort')=='discount':  # biggest % off first (MRP vs selling price), then the bigger rupee saving
+        q=q.annotate(off_pct=ExpressionWrapper((F('mrp')-F('price'))*100/F('mrp'),output_field=DecimalField(max_digits=8,decimal_places=2)),off_amt=F('mrp')-F('price'))
+        q=q.distinct().order_by('-off_pct','-off_amt','id')
+    else:q=q.distinct().order_by(order,'id')
     count=q.count()
     return Response({'count':count,'page':page,'pages':max(1,(count+11)//12),'results':ProductSerializer(q[(page-1)*12:page*12],many=True).data})
 def plain_text(value):
