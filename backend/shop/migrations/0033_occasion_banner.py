@@ -12,8 +12,8 @@ def add_new_year_banner(apps,schema_editor):
     HS.objects.filter(sort_order__gt=order).update(sort_order=models.F('sort_order')+1)
     HS.objects.create(kind='spotlight',admin_name='Occasion banner — New Year 2027 sale',sort_order=order+1,active=True,
         button_url='/products?sort=discount',
-        image_path='/images/banners/occasion-new-year-2027-desktop-3600x1200.webp',
-        mobile_image_path='/images/banners/occasion-new-year-2027-mobile-1080x1350.webp',
+        image_path='/images/banners/occasion-new-year-2027-desktop-3600x400.webp',
+        mobile_image_path='/images/banners/occasion-new-year-2027-mobile-1080x600.webp',
         alt_text='New Year Sale 2027 — up to 70% off designer suits, gowns and wedding wear',image_title='New Year Sale 2027 — up to 70% off')
 
 class Migration(migrations.Migration):
