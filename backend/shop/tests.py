@@ -239,7 +239,7 @@ class HomepageTests(TestCase):
     def test_sections_follow_admin_order_and_visibility(self):
         from shop.models import HomeSection, HomeCard
         d=self.client.get('/api/home/').json()['sections']
-        self.assertEqual(d[0]['kind'],'hero');self.assertEqual(len(d),15)
+        self.assertEqual(d[0]['kind'],'hero');self.assertEqual(len(d),16)  # includes the Occasion banner
         hero=HomeSection.objects.get(kind='hero');hero.sort_order=999;hero.save()
         HomeSection.objects.filter(kind='story').update(active=False)
         card=HomeCard.objects.filter(section__kind='consult').first();card.title='Custom title';card.save()
@@ -1042,3 +1042,20 @@ class DiscountSortTests(TestCase):
             Product.objects.create(name=slug,slug=slug,price=price,mrp=mrp)
         got=[p['slug'] for p in APIClient().get('/api/products/?sort=discount').json()['results']]
         self.assertEqual(got,['seventy','fifty-big','fifty','ten','none'])
+
+
+@override_settings(SECURE_SSL_REDIRECT=False,ALLOWED_HOSTS=['testserver'])
+class OccasionBannerTests(TestCase):
+    def test_new_year_banner_after_hero_and_schedule(self):
+        from datetime import timedelta
+        from django.utils import timezone
+        from shop.models import HomeSection
+        cache.clear()
+        kinds=[s['kind'] for s in APIClient().get('/api/home/').json()['sections']]
+        self.assertEqual(kinds[kinds.index('hero')+1],'spotlight')
+        sec=[s for s in APIClient().get('/api/home/').json()['sections'] if s['kind']=='spotlight'][0]
+        self.assertEqual(sec['href'],'/products?sort=discount');self.assertIn('new-year-2027',sec['image']);self.assertIn('mobile',sec['mobile_image'])
+        h=HomeSection.objects.get(kind='spotlight');h.show_until=timezone.now()-timedelta(minutes=1);h.save();cache.clear()
+        self.assertNotIn('spotlight',[s['kind'] for s in APIClient().get('/api/home/').json()['sections']])
+        h.show_until=None;h.show_from=timezone.now()+timedelta(days=1);h.save();cache.clear()
+        self.assertNotIn('spotlight',[s['kind'] for s in APIClient().get('/api/home/').json()['sections']])

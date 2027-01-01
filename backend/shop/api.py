@@ -210,7 +210,9 @@ def home(request):
     """Homepage sections in display order, managed in admin (Homepage sections)."""
     img=lambda o:media_url(o.image) or o.image_path
     out=[]
-    for sec in HomeSection.objects.filter(active=True).prefetch_related('cards'):
+    now=timezone.now()
+    live=HomeSection.objects.filter(active=True).filter(Q(show_from__isnull=True)|Q(show_from__lte=now)).filter(Q(show_until__isnull=True)|Q(show_until__gt=now))
+    for sec in live.prefetch_related('cards'):
         out.append({'id':sec.id,'kind':sec.kind,'eyebrow':sec.eyebrow,'title':sec.title,'subtitle':sec.subtitle,'text':sec.text,
                     'button':{'label':sec.button_label,'href':sec.button_url} if sec.button_label else None,'image':img(sec),
                     'href':sec.button_url,'mobile_image':media_url(sec.mobile_image) or sec.mobile_image_path,'alt':sec.alt_text,'image_title':sec.image_title,

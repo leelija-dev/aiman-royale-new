@@ -263,7 +263,9 @@ class HomeCardInline(admin.StackedInline):
 @admin.register(HomeSection)
 class HomeSectionAdmin(admin.ModelAdmin):
     list_display=['admin_name','kind','title','sort_order','active'];list_editable=['sort_order','active'];list_filter=['kind','active'];inlines=[HomeCardInline]
+    list_display=['admin_name','kind','title','sort_order','active','show_from','show_until']
     fieldsets=((None,{'fields':('admin_name','kind','sort_order','active')}),
+               ('Schedule (optional)',{'fields':('show_from','show_until'),'description':'Leave empty to show the section all the time. Handy for occasion banners: set when a sale starts and ends.'}),
                ('Text',{'fields':('eyebrow','title','subtitle','text','button_label','button_url')}),
                ('Picture',{'fields':('image','image_path','mobile_image','mobile_image_path','alt_text','image_title'),'description':'Hero slides: the whole picture links to the button link (or the slide link). Leave the text fields empty to show only your designed banner picture.'}),
                ('Product rows only',{'fields':('product_filter','product_count')}))
