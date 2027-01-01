@@ -1386,7 +1386,7 @@ footer.lf{display:block;padding:0;background:linear-gradient(180deg,#fdeef3 0%,#
  .lh-duo{grid-template-columns:1fr;gap:14px}.lh-duo div{max-width:55%}
  .lh-consult-box{grid-template-columns:1fr;gap:28px;padding:30px 16px 18px}
  .lh-notes{min-height:0;padding:200px 4% 24px;justify-content:center}
- .lh-notes>img{object-position:center 10%}
+ .lh-notes>img{object-position:28% 10%}
 }
 @media(min-width:801px){.lh-show{grid-auto-columns:minmax(calc((100% - 64px)/5),1fr)}.lh-elegance{grid-auto-columns:minmax(calc((100% - 112px)/9),1fr)}.lh-elegance a>span{aspect-ratio:1/1.12}}
 @media(min-width:801px) and (max-width:1100px){.lh-show{grid-auto-columns:minmax(calc((100% - 48px)/4),1fr)}.lh-elegance{grid-auto-columns:minmax(calc((100% - 84px)/7),1fr)}}
