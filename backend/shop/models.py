@@ -78,6 +78,8 @@ class SiteSettings(models.Model):
     fitting_button=models.CharField('Fitting banner button',max_length=40,default='Book a Fitting')
     fitting_steps=models.CharField('Fitting banner steps',max_length=200,default='Choose a date.|Meet our team.|Find your fit.',help_text='Separate steps with |')
     fitting_image=models.ImageField('Fitting banner image',upload_to='editorial/',blank=True)
+    appointment_image=models.ImageField('Appointment page picture',upload_to='editorial/',blank=True,validators=[validate_image_size],
+        help_text='Big picture at the top of /appointment. Landscape, at least 2000 × 1250 px. Leave empty to use the built-in picture.')
     size_guide_note=models.CharField('Size guide note',max_length=300,default='This is a standard size guide for basic body measurements. There may be slight variations depending on the garment type and fit.')
     size_chart_pdf=models.FileField('Size chart PDF',upload_to='size-guide/',blank=True,help_text='Optional. Without a file, the Download button creates a printable PDF of the chart.')
     calendly_url=models.URLField('Calendly link',blank=True,default='https://calendly.com/aiman-royale/30min',help_text='Appointment page uses Calendly when set. CALENDLY_URL in the server .env file, if set, takes priority over this field.')

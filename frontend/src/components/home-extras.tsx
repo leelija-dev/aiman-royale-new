@@ -85,7 +85,7 @@ export function NotesCarousel({badge, image, notes}: {badge: string; image: stri
   const [i, setI] = useState(0), n = notes.length, x = notes[i];
   const [role, extra] = (x.role || '').split('|').map(t => t.trim());
   return <section className="lh-notes" aria-roledescription="carousel" aria-label={badge}>
-    <Image src={image} alt="" fill sizes="100vw"/>
+    <Image src={image} alt="" fill sizes="(max-width:800px) 1600px, 100vw" quality={88}/>
     <div className="lh-notes-card">
       {badge && <small className="lh-badge solid">{badge}</small>}
       <div aria-live="polite"><h3>{x.title}</h3>{x.text && <blockquote>“{x.text}”</blockquote>}</div>
