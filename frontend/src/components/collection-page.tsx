@@ -141,7 +141,7 @@ export function Results({data, query, base, extra = {}, facets, heading, subhead
         <span className="cp-total">{data.count} {data.count === 1 ? 'item' : 'items'}</span>
         <label className="cp-sort"><span>Sort By</span>
         <select value={sort} onChange={e => { const p = toParams(query); if (e.target.value) p.set('sort', e.target.value); else p.delete('sort'); go(p); }}>
-          <option value="">Featured</option><option value="newest">New Arrivals</option><option value="price-asc">Price: Low to High</option><option value="price-desc">Price: High to Low</option>
+          <option value="">Featured</option><option value="newest">New Arrivals</option><option value="price-asc">Price: Low to High</option><option value="price-desc">Price: High to Low</option><option value="discount">Discount: High to Low</option>
         </select></label>
       </div>
     </div>
