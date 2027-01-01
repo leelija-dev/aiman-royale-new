@@ -63,7 +63,7 @@ function render(s: Section, products: Record<number, ProductPage>, sizeGuide: Si
   const c = s.cards;
   switch (s.kind) {
     case 'spotlight':
-      return <Wrap><OccasionBanner s={s}/></Wrap>;
+      return <Wrap><div className="lh-sec occ-sec"><OccasionBanner s={s}/></div></Wrap>;  // same box as the sections below
     case 'hero':
       return <div className="lh-hero-wrap"><HeroSlider slides={[
         ...(s.image || s.title ? [{eyebrow: s.eyebrow, title: s.title, subtitle: s.subtitle, button: s.button, image: s.image || '/images/home-hero.webp', mobile: s.mobile_image, alt: s.alt, imageTitle: s.image_title, href: s.href}] : []),
