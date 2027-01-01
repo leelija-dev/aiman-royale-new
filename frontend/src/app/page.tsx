@@ -1,5 +1,5 @@
 import {Fragment} from 'react';
-import Image from 'next/image';
+import Image, {getImageProps} from 'next/image';
 import {JsonLd} from '@/components/json-ld';
 import Link from 'next/link';
 import {ArrowRight, PackageCheck, Headphones, Gem, ShieldCheck, Truck, Award, Heart, Star, Sparkles, CalendarDays, Ruler, Check, Plus, ShoppingBag, Video, UserRound} from 'lucide-react';
@@ -40,9 +40,30 @@ const ProductRow = ({s, list}: {s: Section; list: ProductPage['results']}) =>
   <Wrap><section className="lh-products"><div className="lh-row-head">{s.title && <h2>{s.title}</h2>}{s.button && <Link href={s.button.href}>{s.button.label.replace(/\s*→$/, '')} <ArrowRight size={16}/></Link>}</div>
     <Scroller label={s.title}><div className="home-row">{list.map(p => <Card key={p.id} p={p}/>)}</div></Scroller></section></Wrap>;
 
+/** Occasion banner (New Year sale, Eid, Diwali…): one clickable picture, desktop + phone versions, with a gold
+ *  shine that sweeps across it and a gentle lift on hover. The picture is swapped in admin for each occasion. */
+function OccasionBanner({s}: {s: Section}) {
+  if (!s.image) return null;
+  const alt = s.alt || s.title || 'Aiman Royale sale';
+  const common = {alt, fill: true, sizes: '(max-width:1280px) 100vw, 1240px', quality: 90};
+  const {props: {srcSet: deskSet, ...img}} = getImageProps({...common, src: s.image});
+  const mobSet = s.mobile_image ? getImageProps({...common, sizes: '100vw', src: s.mobile_image}).props.srcSet : null;
+  return <section className="occ" aria-label={s.title || alt}>
+    {(s.eyebrow || s.title) && <div className="occ-head">{s.eyebrow && <p className="occ-eyebrow">{s.eyebrow}</p>}{s.title && <h2>{lines(s.title)}</h2>}{s.subtitle && <p>{s.subtitle}</p>}</div>}
+    <Link href={s.href || '/products'} className={`occ-frame${mobSet ? ' has-mobile' : ''}`} title={s.image_title || undefined}>
+      <picture>{mobSet && <source media="(max-width:700px)" srcSet={mobSet}/>}<source srcSet={deskSet}/>
+        {/* eslint-disable-next-line @next/next/no-img-element, jsx-a11y/alt-text */}<img {...img} loading="eager"/></picture>
+      <span className="occ-shine" aria-hidden="true"/>
+      {s.button && <span className="occ-cta">{s.button.label} <ArrowRight size={16}/></span>}
+    </Link>
+  </section>;
+}
+
 function render(s: Section, products: Record<number, ProductPage>, sizeGuide: SizeGuideData | null) {
   const c = s.cards;
   switch (s.kind) {
+    case 'spotlight':
+      return <Wrap><OccasionBanner s={s}/></Wrap>;
     case 'hero':
       return <div className="lh-hero-wrap"><HeroSlider slides={[
         ...(s.image || s.title ? [{eyebrow: s.eyebrow, title: s.title, subtitle: s.subtitle, button: s.button, image: s.image || '/images/home-hero.webp', mobile: s.mobile_image, alt: s.alt, imageTitle: s.image_title, href: s.href}] : []),
